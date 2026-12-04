@@ -129,7 +129,7 @@ With `--subject`, `--session` and `--run`, the GUI is skipped:
 3. The recording runs until ENTER is pressed in the terminal.
 4. The EDF file, recorded on the EyeLink Host under a random 6-digit name, is
    downloaded and renamed to `sub-01_ses-1[_task-rest]_run-1_eyetrack.edf` in
-   `--directory` (default: current directory). Existing files are never overwritten.
+   `--directory` (default: current directory). Existing files are overwritten.
 
 Without these options, the GUI opens. `--photodiode` also works with
 `eyelink_track gui` and `eyelink_track track`: the patch (`PHOTODIODE_CORNER`,
@@ -159,7 +159,7 @@ eyetrack_record --subject 01 --session 1 --run 1 --task nback
    inside the recording. Later triggers are ignored.
 3. Press ENTER in the recorder's terminal at the end of the run (Ctrl+C before the
    trigger also stops and saves). The file is saved as
-   `sub-01_ses-1_task-nback_run-1_eyetrack.edf`; existing files are never overwritten.
+   `sub-01_ses-1_task-nback_run-1_eyetrack.edf`; existing files are overwritten.
 
 Requirements and tips:
 
@@ -189,10 +189,11 @@ eyetrack_record --run-simultaneous --rig mri.json --subject 01 --session 1 --run
 eyetrack_calibration --subject test --session 1 --run 1 --mock --no-lpt --loopback 3 --photodiode
 ```
 
-- `--mock`: no EyeLink Host needed. A 9-point calibration (random order, 1 s per
-  target) runs through the real display and trigger code, and the messages are
-  written to `sub-test_ses-1_run-1_eyetrack_mock.asc`, in the format of `edf2asc`
-  (no gaze samples). Mock outputs are overwritten. Escape stops the calibration.
+- `--mock`: no EyeLink Host needed. A calibration (`CALIBRATION_TYPE`, by default
+  the 5-point cross; random order, 1 s per target) runs through the real display
+  and trigger code, and the messages are written to
+  `sub-test_ses-1_run-1_eyetrack_mock.asc`, in the format of `edf2asc` (no gaze
+  samples). Escape stops the calibration.
 - `--no-lpt`: no parallel port needed. The codes are logged instead of sent, and data
   pin 2 is looped back to the TTL input.
 - `--loopback SECONDS`: sends the start TTL (code 1, data pin 2) after SECONDS. On a

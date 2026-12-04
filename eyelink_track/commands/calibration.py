@@ -32,8 +32,9 @@ from ._rig import rig_option
 @click.option(
     "--mock",
     help=(
-        "Simulate the EyeLink: 9-point calibration without Host, messages written "
-        "to <name>_mock.asc instead of the EDF. Implies --timing-log."
+        "Simulate the EyeLink: calibration (CALIBRATION_TYPE) without Host, "
+        "messages written to <name>_mock.asc instead of the EDF. Implies "
+        "--timing-log."
     ),
     is_flag=True,
 )
@@ -122,14 +123,7 @@ def run(
         stem += "_mock"
         final_fname = f"{stem}.asc"
     timing_fname = f"{stem}_timing.tsv"
-    outputs = [directory / final_fname]
-    if mock or timing_log:
-        outputs.append(directory / timing_fname)
-    for output in outputs:
-        if output.exists():
-            if not mock:
-                raise click.ClickException(f"{output} already exists.")
-            output.unlink()  # mock outputs are throwaway
+    # Existing outputs are replaced silently, once the new recording is saved.
     temp_fname = make_temp_edf_name(directory, EDF_TEMP_DIGITS)
     click.echo(
         f"Recording {final_fname} (EyeLink Host file: {temp_fname}.EDF) "

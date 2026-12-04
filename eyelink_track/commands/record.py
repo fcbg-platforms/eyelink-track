@@ -158,14 +158,7 @@ def run(
         stem += "_mock"
         final_fname = f"{stem}.asc"
     timing_fname = f"{stem}_timing.tsv"
-    outputs = [directory / final_fname]
-    if mock or timing_log:
-        outputs.append(directory / timing_fname)
-    for output in outputs:
-        if output.exists():
-            if not mock:
-                raise click.ClickException(f"{output} already exists.")
-            output.unlink()  # mock outputs are throwaway
+    # Existing outputs are replaced silently, once the new recording is saved.
 
     # Open the keyboards first: fail before touching the tracker if not readable
     from ..utils.keyboard import GlobalKeyboard

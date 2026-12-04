@@ -92,9 +92,8 @@ class EyelinkRecorder:
         check_type(final_fname, (str, None), "final_fname")
         self.edf_pname = pname
         self.edf_fname = fname
+        # replaced if it already exists, once the recording is downloaded
         self.final_edf = None if final_fname is None else pname / final_fname
-        if self.final_edf is not None and self.final_edf.exists():
-            raise FileExistsError(f"{self.final_edf} already exists.")
         self._timing = timing
         self.t0 = None  # trigger time (time.perf_counter), once received
         width, height = (int(value) for value in resolution)
@@ -199,7 +198,7 @@ class EyelinkRecorder:
         return self._rename_edf(local_edf)
 
     def _rename_edf(self, local_edf: Path) -> Path:
-        """Rename the downloaded EDF file to its final name, never overwriting."""
+        """Rename the downloaded EDF file to its final name, replacing any file."""
         if self.final_edf is None:
             return local_edf
         if not local_edf.exists():
@@ -210,14 +209,7 @@ class EyelinkRecorder:
                 self.edf_fname,
             )
             return local_edf
-        if self.final_edf.exists():
-            logger.error(
-                "%s already exists. The recording was kept as %s.",
-                self.final_edf,
-                local_edf,
-            )
-            return local_edf
-        local_edf.rename(self.final_edf)
+        local_edf.replace(self.final_edf)  # overwrites silently, also on Windows
         logger.info("Recording saved as %s.", self.final_edf)
         return self.final_edf
 

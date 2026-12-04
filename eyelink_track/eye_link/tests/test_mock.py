@@ -1,5 +1,7 @@
 import time
 
+import pytest
+
 from ...config import PHOTODIODE_FRAMES
 from ...utils.asc import check_messages, read_messages
 from ...utils.start_trigger import wait_for_start
@@ -98,21 +100,28 @@ class _Dummy:
         self.closed = True
 
 
-def test_mock_tracker(tmp_path):
-    """The mock tracker runs 9 targets and writes the messages as edf2asc lines."""
+@pytest.mark.parametrize(
+    ("cal_type", "points"),
+    [
+        ("HV5", {(960, 540), (960, 92), (960, 988), (115, 540), (1805, 540)}),
+        ("HV9", {(x, y) for x in (115, 960, 1805) for y in (92, 540, 988)}),
+    ],
+)
+def test_mock_tracker(tmp_path, cal_type, points):
+    """The mock tracker runs the targets and writes the messages as edf2asc lines."""
     timing = TimingLog()
     genv = _FakeGenv(keys=[ord("c")])
     dummy = _Dummy()
-    tracker = MockTracker(dummy, genv, timing, hold=0.02, gap=0, menu=0)
+    tracker = MockTracker(
+        dummy, genv, timing, hold=0.02, gap=0, menu=0, cal_type=cal_type
+    )
     genv.tracker = tracker
     tracker.sendMessage("START_TRIGGER KEY T_REL_MS=0.000")
     tracker.doTrackerSetup()
     draws = [call for call in genv.calls if call[0] == "draw"]
-    assert len(draws) == 9
-    assert {(x, y) for _, x, y in draws} == {
-        (x, y) for x in (115, 960, 1805) for y in (92, 540, 988)
-    }
-    assert genv.calls.count("erase") == 9
+    assert len(draws) == len(points)
+    assert {(x, y) for _, x, y in draws} == points
+    assert genv.calls.count("erase") == len(points)
     assert genv.calls[0] == "setup"
     assert genv.calls[-1] == "exit"
     tracker.startRecording(1, 1, 1, 1)
@@ -121,7 +130,7 @@ def test_mock_tracker(tmp_path):
     assert dummy.closed
     tracker.receiveDataFile("123456.EDF", str(tmp_path / "123456.EDF"))
     messages = read_messages(tmp_path / "123456.EDF")
-    assert len(messages) == 10
+    assert len(messages) == len(points) + 1  # start trigger, then one per target
     assert messages[0][1].startswith("START_TRIGGER")
     assert check_messages(messages, tolerance=1000)[1]
     keys = [row[2]["keys"] for row in timing.rows if row[1] == "KEYS_TO_TRACKER"]
@@ -190,7 +199,14 @@ def test_mock_tracker_camera_image():
     timing = TimingLog()
     genv = _FakeGenv(keys=[13, 13, 13])
     tracker = MockTracker(
-        _Dummy(), genv, timing, hold=0.01, gap=0, menu=0.1, lost_enters=1
+        _Dummy(),
+        genv,
+        timing,
+        hold=0.01,
+        gap=0,
+        menu=0.1,
+        lost_enters=1,
+        cal_type="HV9",
     )
     genv.tracker = tracker
     tracker.doTrackerSetup()

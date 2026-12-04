@@ -86,16 +86,26 @@ def test_record_mock_no_trigger(tmp_path, fake_keyboard):
 
 
 def test_record_requires_task(tmp_path, fake_keyboard):
-    """The task is required, and real recordings are never overwritten."""
+    """The task is required."""
     args = [a for a in ARGS if a not in ("--task", "nback", "--mock")]
     result = CliRunner().invoke(run, [*args, "--directory", str(tmp_path)])
     assert result.exit_code != 0
     assert "--task" in result.output
-    (tmp_path / "sub-01_ses-1_task-nback_run-2_eyetrack.edf").touch()
-    args = [a for a in ARGS if a != "--mock"]
-    result = CliRunner().invoke(run, [*args, "--directory", str(tmp_path)])
-    assert result.exit_code != 0
-    assert "already exists" in result.output
+
+
+def test_record_overwrites(tmp_path, fake_keyboard):
+    """Existing outputs are replaced silently by the new recording."""
+    fname = tmp_path / "sub-01_ses-1_task-nback_run-2_eyetrack_mock.asc"
+    timing_fname = tmp_path / "sub-01_ses-1_task-nback_run-2_eyetrack_mock_timing.tsv"
+    fname.write_text("old recording\n")
+    timing_fname.write_text("old timing\n")
+    result = CliRunner().invoke(run, [*ARGS, "--directory", str(tmp_path)], input="\n")
+    assert result.exit_code == 0, result.output
+    assert "already exists" not in result.output
+    assert "old recording" not in fname.read_text()
+    assert "old timing" not in timing_fname.read_text()
+    assert any(text == "START" for _, text in read_messages(fname))
+    assert not list(tmp_path.glob("*.EDF"))  # the temporary file was renamed
 
 
 # Run in a new Python process: the rig file must be applied before the eye-tracking

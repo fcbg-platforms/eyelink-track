@@ -3,8 +3,9 @@
 - :class:`TimingLog` collects display, trigger and message times on one clock.
 - :class:`MockLPT` replaces the parallel port, with data pin 2 looped back to the
   input pins.
-- :class:`MockTracker` replaces the EyeLink Host: it runs a 9-point calibration
-  through the graphics environment and writes the messages as edf2asc-like lines.
+- :class:`MockTracker` replaces the EyeLink Host: it runs a calibration
+  (CALIBRATION_TYPE in config.py) through the graphics environment and writes the
+  messages as edf2asc-like lines.
 """
 
 from __future__ import annotations
@@ -15,13 +16,24 @@ import threading
 import time
 from pathlib import Path
 
-from ..config import PHOTODIODE_FRAMES
+from ..config import CALIBRATION_TYPE, PHOTODIODE_FRAMES
 from ..utils.logs import logger
 
-# Target positions of an HV9 calibration with the default EyeLink calibration area
+# Target positions with the default EyeLink calibration area
 # (calibration_area_proportion = 0.88 0.83), as fractions of the screen size.
-_HV9_X = (0.06, 0.5, 0.94)
-_HV9_Y = (0.085, 0.5, 0.915)
+_GRID_X = (0.06, 0.5, 0.94)
+_GRID_Y = (0.085, 0.5, 0.915)
+_CAL_POINTS = {
+    "HV9": tuple((fx, fy) for fy in _GRID_Y for fx in _GRID_X),
+    # cross: centre, top, bottom, left, right
+    "HV5": (
+        (0.5, 0.5),
+        (0.5, _GRID_Y[0]),
+        (0.5, _GRID_Y[2]),
+        (_GRID_X[0], 0.5),
+        (_GRID_X[2], 0.5),
+    ),
+}
 _KEY_NAMES = {0: "junk", 13: "enter", 27: "escape", 32: "space"}
 
 
@@ -151,9 +163,10 @@ class MockTracker:
 
     Messages are timestamped on the stimulus PC clock (ms since the start of the
     program) and written, with the recording start and end, as edf2asc-like lines
-    in place of the EDF file. ``doTrackerSetup`` runs a 9-point calibration through
-    the graphics environment, as the Host would, and logs the keys that would reach
-    the tracker. Other calls go to the dummy connection.
+    in place of the EDF file. ``doTrackerSetup`` runs a calibration (``cal_type``,
+    by default CALIBRATION_TYPE in config.py) through the graphics environment, as
+    the Host would, and logs the keys that would reach the tracker. Other calls go
+    to the dummy connection.
     """
 
     def __init__(
@@ -165,7 +178,9 @@ class MockTracker:
         gap=0.5,
         menu=1.5,
         lost_enters=0,
+        cal_type=CALIBRATION_TYPE,
     ) -> None:
+        self._cal_type = cal_type
         self._tracker = tracker
         self._genv = genv
         self._timing = timing
@@ -216,14 +231,22 @@ class MockTracker:
         return pylink.IN_SETUP_MODE if self._in_menu else pylink.IN_TARGET_MODE
 
     def doTrackerSetup(self, *args, **kwargs) -> None:  # noqa: N802, ARG002
-        """Run a 9-point calibration in random order through the graphics env."""
+        """Run the calibration in random order through the graphics env."""
+        if self._cal_type not in _CAL_POINTS:
+            raise ValueError(
+                f"--mock supports the calibration types {', '.join(_CAL_POINTS)}, "
+                f"not {self._cal_type!r}."
+            )
         genv = self._genv
         points = [
-            (round(genv._w * fx), round(genv._h * fy)) for fy in _HV9_Y for fx in _HV9_X
+            (round(genv._w * fx), round(genv._h * fy))
+            for fx, fy in _CAL_POINTS[self._cal_type]
         ]
         random.shuffle(points)
         logger.info(
-            "Mock calibration: 9 targets, %.1f s each. Escape stops it.", self._hold
+            "Mock calibration: %d targets, %.1f s each. Escape stops it.",
+            len(points),
+            self._hold,
         )
         genv.setup_cal_display()
         # setup menu, before the experimenter presses C: keys polled in setup mode

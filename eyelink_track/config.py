@@ -12,6 +12,10 @@ SCREEN_KWARGS: dict[str, Any] = dict(
 # Eye-tracker constants
 FOREGROUND_COLOR = (0, 0, 0)
 HOST_IP: str = "100.1.1.1"
+# Calibration/validation targets, sent to the EyeLink as calibration_type:
+# "HV5" = 5-point cross (centre, top, bottom, left, right), "HV9" = 3x3 grid,
+# also "H3", "HV3", "HV13". --mock supports "HV5" and "HV9".
+CALIBRATION_TYPE: str = "HV5"
 
 # Calibration trigger constants
 LPT_ADDRESS = "/dev/parport0"

@@ -12,6 +12,7 @@ from psychopy.visual import TextStim, Window
 
 from ..config import (
     CAL_TRIGGER_MAP,
+    CALIBRATION_TYPE,
     FOREGROUND_COLOR,
     HOST_IP,
     LPT_ADDRESS,
@@ -88,9 +89,8 @@ class Eyelink:
         self.edf_pname = pname
         check_type(photodiode, (bool,), "photodiode")
         check_type(final_fname, (str, None), "final_fname")
+        # replaced if it already exists, once the recording is downloaded
         self.final_edf = None if final_fname is None else pname / final_fname
-        if self.final_edf is not None and self.final_edf.exists():
-            raise FileExistsError(f"{self.final_edf} already exists.")
         self._timing = timing
         self.t0 = None  # start trigger time (time.perf_counter), once received
         check_type(fname, (str,), "fname")
@@ -188,10 +188,10 @@ class Eyelink:
         ):
             logger.info("EyeLink command: %s", command)
             self.el_tracker.sendCommand(command)
-        # Choose a calibration type, H3, HV3, HV5, HV13 (HV = horizontal/vertical).
-        # Sent after the screen coordinates so that the tracker computes the target
-        # positions for this screen.
-        self.el_tracker.sendCommand("calibration_type = HV9")
+        # Calibration type (CALIBRATION_TYPE in config.py): H3, HV3, HV5, HV9, HV13
+        # (HV = horizontal/vertical). Sent after the screen coordinates so that the
+        # tracker computes the target positions for this screen.
+        self.el_tracker.sendCommand(f"calibration_type = {CALIBRATION_TYPE}")
         # Record the display in the EDF (DISPLAY_COORDS is read by Data Viewer)
         self.el_tracker.sendMessage(
             f"DISPLAY_COORDS 0 0 {self.scn_width - 1} {self.scn_height - 1}"
@@ -386,7 +386,7 @@ class Eyelink:
         return self._rename_edf(local_edf)
 
     def _rename_edf(self, local_edf: Path) -> Path:
-        """Rename the downloaded EDF file to its final name, never overwriting."""
+        """Rename the downloaded EDF file to its final name, replacing any file."""
         if self.final_edf is None:
             return local_edf
         if not local_edf.exists():
@@ -397,14 +397,7 @@ class Eyelink:
                 self.edf_fname,
             )
             return local_edf
-        if self.final_edf.exists():
-            logger.error(
-                "%s already exists. The recording was kept as %s.",
-                self.final_edf,
-                local_edf,
-            )
-            return local_edf
-        local_edf.rename(self.final_edf)
+        local_edf.replace(self.final_edf)  # overwrites silently, also on Windows
         logger.info("Recording saved as %s.", self.final_edf)
         return self.final_edf
 
