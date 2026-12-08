@@ -52,10 +52,20 @@ def _function(library, name, result, *arguments):
 
 
 _CFStringCreateWithCString = _function(
-    _CF, "CFStringCreateWithCString", _POINTER, _POINTER, ctypes.c_char_p, ctypes.c_uint32
+    _CF,
+    "CFStringCreateWithCString",
+    _POINTER,
+    _POINTER,
+    ctypes.c_char_p,
+    ctypes.c_uint32,
 )
 _CFStringGetCString = _function(
-    _CF, "CFStringGetCString", ctypes.c_bool, _POINTER, ctypes.c_char_p, ctypes.c_long,
+    _CF,
+    "CFStringGetCString",
+    ctypes.c_bool,
+    _POINTER,
+    ctypes.c_char_p,
+    ctypes.c_long,
     ctypes.c_uint32,
 )
 _CFNumberGetValue = _function(
@@ -100,7 +110,11 @@ _IOHIDDeviceGetProperty = _function(
     _IOKIT, "IOHIDDeviceGetProperty", _POINTER, _POINTER, _POINTER
 )
 _IOHIDDeviceRegisterInputValueCallback = _function(
-    _IOKIT, "IOHIDDeviceRegisterInputValueCallback", None, _POINTER, _VALUE_CALLBACK,
+    _IOKIT,
+    "IOHIDDeviceRegisterInputValueCallback",
+    None,
+    _POINTER,
+    _VALUE_CALLBACK,
     _POINTER,
 )
 _IOHIDValueGetElement = _function(_IOKIT, "IOHIDValueGetElement", _POINTER, _POINTER)
@@ -172,10 +186,9 @@ def _devices() -> list:
     _CFSetGetValues(devices, handles)
     keyboards = []
     for handle in handles:
-        if (
-            _property(handle, "PrimaryUsagePage") == _PAGE_GENERIC_DESKTOP
-            and _property(handle, "PrimaryUsage") in (_USAGE_KEYBOARD, _USAGE_KEYPAD)
-        ):
+        if _property(handle, "PrimaryUsagePage") == _PAGE_GENERIC_DESKTOP and _property(
+            handle, "PrimaryUsage"
+        ) in (_USAGE_KEYBOARD, _USAGE_KEYPAD):
             keyboards.append(_CFRetain(handle))
     return keyboards
 
@@ -216,7 +229,9 @@ class GlobalKeyboard:
             status = _IOHIDDeviceOpen(handle, 0)  # 0: read, do not seize
             if status == _NOT_PERMITTED:
                 self.close()
-                raise RuntimeError(f"IOKit would not open a keyboard. {_HINT_PERMISSION}.")
+                raise RuntimeError(
+                    f"IOKit would not open a keyboard. {_HINT_PERMISSION}."
+                )
             if status != 0:
                 continue
             _IOHIDDeviceRegisterInputValueCallback(handle, self._callback, None)
