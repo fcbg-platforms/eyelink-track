@@ -12,13 +12,20 @@ import click
 from ._rig import rig_option
 
 
+def _keyboard_module():
+    """The keyboard reader of this platform: IOKit on macOS, evdev elsewhere."""
+    if sys.platform == "darwin":
+        from ..utils import keyboard_macos as module
+    else:
+        from ..utils import keyboard as module
+    return module
+
+
 def _list_keyboards(ctx, param, value):  # noqa: ARG001
     if not value or ctx.resilient_parsing:
         return
-    from ..utils.keyboard import list_keyboards
-
     try:
-        keyboards = list_keyboards()
+        keyboards = _keyboard_module().list_keyboards()
     except RuntimeError as error:
         raise click.ClickException(str(error)) from None
     if not keyboards:
@@ -161,7 +168,7 @@ def run(
     # Existing outputs are replaced silently, once the new recording is saved.
 
     # Open the keyboards first: fail before touching the tracker if not readable
-    from ..utils.keyboard import GlobalKeyboard
+    GlobalKeyboard = _keyboard_module().GlobalKeyboard
 
     try:
         keyboard = GlobalKeyboard([START_KEY], device=RECORD_KEYBOARD)
