@@ -40,6 +40,34 @@ def load_rig(path: str | Path) -> dict:
     return {key: value for key, value in settings.items() if not key.startswith("_")}
 
 
+def load_nigym_rig(path: str | Path) -> dict:
+    """Read the eye-tracker settings out of a nigym rig file.
+
+    Takes the host address from ``eyelink``, the trigger key from ``triggers.sync`` and the
+    screen size and distance (cm in the file, mm here) from ``screen.geometry``.
+    """
+    path = Path(path)
+    try:
+        rig = json.loads(path.read_text(encoding="utf-8"))
+        host_ip = rig["eyelink"]["host_ip"]
+        start_key = rig["triggers"]["sync"]["key"]
+        geometry = rig["screen"]["geometry"]
+        return {
+            "HOST_IP": host_ip,
+            "START_KEY": start_key,
+            "SCREEN_WIDTH_MM": geometry["width_cm"] * 10,
+            "SCREEN_HEIGHT_MM": geometry["height_cm"] * 10,
+            "SCREEN_DISTANCE_MM": geometry["distance_cm"] * 10,
+        }
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{path.name} is not valid JSON: {error}") from None
+    except (KeyError, TypeError) as error:
+        raise ValueError(
+            f"{path.name} is not a nigym rig file with an eyelink host_ip, a "
+            f"triggers.sync key and a screen.geometry: missing or wrong {error}."
+        ) from None
+
+
 def _describe(hint) -> str:
     return getattr(hint, "__name__", None) or str(hint).replace("typing.", "")
 
