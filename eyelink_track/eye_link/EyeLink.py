@@ -412,7 +412,10 @@ class Eyelink:
         except Exception:
             pass
         try:
-            self.win.flip()  # flush win.callOnFlip() and win.timeOnFlip()
+            if not self.win._closed:
+                # Flush win.callOnFlip() and win.timeOnFlip(). Never flip a closed window:
+                # on macOS the flip waits for a display-link callback that never comes.
+                self.win.flip()
             self.win.close()
         except Exception:
             pass

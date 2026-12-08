@@ -5,6 +5,7 @@ from click.testing import CliRunner
 
 from ...commands.record import run
 from ...utils import keyboard as kb
+from ...utils import keyboard_macos as kb_macos
 from ...utils.asc import read_messages
 
 
@@ -40,6 +41,7 @@ def fake_keyboard(monkeypatch):
     """Replace the keyboard devices by a fake trigger box."""
     FakeKeyboard.interrupt = False
     monkeypatch.setattr(kb, "GlobalKeyboard", FakeKeyboard)
+    monkeypatch.setattr(kb_macos, "GlobalKeyboard", FakeKeyboard)  # macOS reader
     return FakeKeyboard
 
 
@@ -113,6 +115,7 @@ def test_record_overwrites(tmp_path, fake_keyboard):
 _SCRIPT = """
 import sys, time
 import eyelink_track.utils.keyboard as kb
+import eyelink_track.utils.keyboard_macos as kb_macos
 
 class Box:
     def __init__(self, keys, device=None):
@@ -128,7 +131,7 @@ class Box:
     def close(self):
         pass
 
-kb.GlobalKeyboard = Box
+kb.GlobalKeyboard = kb_macos.GlobalKeyboard = Box
 from eyelink_track.commands.record import run
 run(sys.argv[1:])
 """
