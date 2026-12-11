@@ -108,7 +108,7 @@ We support a GUI-less calibration step. This calibration allows to open directly
 fixation trigger.
 
 ```
-eyetrack_calibration --subject 01 --session 1 --run 1 [--task rest] [--photodiode]
+eyetrack_calibration --subject 01 --session 1 --run 1 [--task rest] [--photodiode] [--start-code 5] [--end-code 5]
 # or, from a clone of this repository:
 python eyetrack_calibration.py --subject 01 --session 1 --run 1
 ```
@@ -123,6 +123,8 @@ With `--subject`, `--session` and `--run`, the GUI is skipped:
    stimulus PC clock at the flip showing the target. With `--photodiode`, the patch
    also flashes once at t=0 (`START_PHOTODIODE T_REL_MS=..`). Later triggers, e.g.
    one per MRI volume, are ignored, and the start key is not passed to the setup.
+   Right after the trigger, `--start-code` (default 5) is sent on the parallel port
+   and written to the EDF as `START_CODE <code> T_REL_MS=..`.
 2. The tracker setup opens, and the program presses Enter for you
    (`START_SETUP_KEYS`) so the camera image and menu appear directly
    (C: calibrate, V: validate, O: start recording).
@@ -130,6 +132,9 @@ With `--subject`, `--session` and `--run`, the GUI is skipped:
 4. The EDF file, recorded on the EyeLink Host under a random 6-digit name, is
    downloaded and renamed to `sub-01_ses-1[_task-rest]_run-1_eyetrack.edf` in
    `--directory` (default: current directory). Existing files are overwritten.
+5. When the program closes, `--end-code` (default: the start code) is sent on the
+   parallel port, also after an error or Ctrl+C, but only if the calibration
+   started (no start code, no end code). With `--no-lpt`, neither code is sent.
 
 Without these options, the GUI opens. `--photodiode` also works with
 `eyelink_track gui` and `eyelink_track track`: the patch (`PHOTODIODE_CORNER`,

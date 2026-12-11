@@ -255,7 +255,9 @@ class Eyelink:
             waitKeys()
             self.clear_screen()
 
-    def calibrate(self, wait_for_trigger: bool = False) -> bool:
+    def calibrate(
+        self, wait_for_trigger: bool = False, start_code: int | None = None
+    ) -> bool:
         """Run the calibration.
 
         Parameters
@@ -263,6 +265,9 @@ class Eyelink:
         wait_for_trigger : bool
             If True, the tracker setup starts on the start key or on a TTL (see
             START_KEY and START_TTL_PIN in config.py) instead of on any key.
+        start_code : int | None
+            With ``wait_for_trigger``, code sent on the calibration trigger port as
+            soon as the start trigger is received. None to send nothing.
 
         Returns
         -------
@@ -272,7 +277,7 @@ class Eyelink:
         self.win.winHandle.activate()
         if wait_for_trigger:
             self.show_msg("Waiting for the start trigger...", wait_for_keypress=False)
-            if self.wait_for_trigger() is None:
+            if self.wait_for_trigger(start_code=start_code) is None:
                 return False
             self.clear_screen()
             # open the camera image and setup menu without waiting for Enter
@@ -294,6 +299,7 @@ class Eyelink:
         key: str = START_KEY,
         ttl_pin: int | None = START_TTL_PIN,
         active_high: bool = START_TTL_ACTIVE_HIGH,
+        start_code: int | None = None,
     ) -> str | None:
         """Wait for the start key or a TTL on the LPT port, whichever comes first.
 
@@ -305,6 +311,9 @@ class Eyelink:
             Status pin of the LPT port receiving the TTL. None to only use the key.
         active_high : bool
             If True, a low to high edge on the pin starts the calibration.
+        start_code : int | None
+            Code sent on the calibration trigger port right after the start trigger,
+            and logged in the EDF as START_CODE. None to send nothing.
 
         Returns
         -------
@@ -340,6 +349,12 @@ class Eyelink:
             f"START_TRIGGER {source.upper()} T_REL_MS=0.000 WALLCLOCK={wallclock}"
         )
         self.t0 = t0
+        if start_code is not None:
+            # right after the trigger, before the photodiode flip
+            t_code = self.send_code(start_code, "START_CODE")
+            self.el_tracker.sendMessage(
+                f"START_CODE {start_code} T_REL_MS={(t_code - t0) * 1000:.3f}"
+            )
         # Keys pressed while waiting (other than the start key) are still buffered by
         # PsychoPy; drop them so they do not reach the tracker setup (e.g. 'o', 'c').
         clearEvents()
@@ -351,6 +366,30 @@ class Eyelink:
         self.genv.flashPhotodiode()  # logs START_PHOTODIODE
         logger.info("Start trigger received (%s) at %s.", source, wallclock)
         return source
+
+    def send_code(self, code: int, event: str) -> float:
+        """Send a code on the calibration trigger port, outside of the targets.
+
+        The port resets the code to 0 after its pulse duration. Usable after
+        :meth:`close` or :meth:`stop`, e.g. for a code when the program ends.
+
+        Parameters
+        ----------
+        code : int
+            Code between 1 and 255.
+        event : str
+            Name of the event in the timing log and in the console, e.g. END_CODE.
+
+        Returns
+        -------
+        t_lpt : float
+            time.perf_counter() once the code is written.
+        """
+        t_lpt = self.genv.sendCode(code)
+        if self._timing is not None:
+            self._timing(event, t_lpt, code=code)
+        logger.info("%s: code %d sent on the parallel port.", event, code)
+        return t_lpt
 
     def start(self):
         """Start recording."""

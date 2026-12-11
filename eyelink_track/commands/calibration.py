@@ -8,6 +8,23 @@ import click
 
 from ._rig import rig_option
 
+DEFAULT_LPT_CODE = 5  # --start-code if not given (and --end-code if neither is)
+
+
+def resolve_codes(
+    start_code: int | None, end_code: int | None, no_lpt: bool
+) -> tuple[int | None, int | None]:
+    """Return the codes sent at the start and at the end, None if not sent.
+
+    Nothing is sent with --no-lpt. Otherwise the start code defaults to
+    DEFAULT_LPT_CODE and the end code to the start code.
+    """
+    if no_lpt:
+        return None, None
+    start_code = DEFAULT_LPT_CODE if start_code is None else start_code
+    end_code = start_code if end_code is None else end_code
+    return start_code, end_code
+
 
 @click.command(name="calibration")
 @rig_option
@@ -53,6 +70,22 @@ from ._rig import rig_option
     ),
 )
 @click.option(
+    "--start-code",
+    type=click.IntRange(1, 255),
+    help=(
+        f"LPT code sent when the calibration starts (start key or TTL). Default: "
+        f"{DEFAULT_LPT_CODE}. Not sent with --no-lpt."
+    ),
+)
+@click.option(
+    "--end-code",
+    type=click.IntRange(1, 255),
+    help=(
+        "LPT code sent when the program closes, if the calibration started. "
+        "Default: the start code. Not sent with --no-lpt."
+    ),
+)
+@click.option(
     "--timing-log",
     help="Write <name>_timing.tsv (trigger, flips, LPT writes) and print a summary.",
     is_flag=True,
@@ -68,6 +101,8 @@ def run(
     mock: bool,
     no_lpt: bool,
     loopback: float | None,
+    start_code: int | None,
+    end_code: int | None,
     timing_log: bool,
 ) -> None:
     """Calibrate the EyeLink and record.
@@ -84,6 +119,8 @@ def run(
             mock=mock,
             no_lpt=no_lpt,
             loopback=loopback,
+            start_code=start_code,
+            end_code=end_code,
             timing_log=timing_log,
         )
         used = [
@@ -142,6 +179,11 @@ def run(
     timing = TimingLog() if (mock or timing_log) else None
     if no_lpt:
         click.echo("Parallel port simulated: no trigger leaves this computer.")
+        if start_code is not None or end_code is not None:
+            click.echo("--start-code and --end-code are not sent with --no-lpt.")
+    start_code, end_code = resolve_codes(start_code, end_code, no_lpt)
+    if start_code is not None:
+        click.echo(f"LPT codes: {start_code} at the start, {end_code} at the end.")
     eye_link = Eyelink(
         pname=directory,
         fname=temp_fname,
@@ -156,22 +198,28 @@ def run(
         install_mock_tracker(eye_link, timing)
     timer = None if loopback is None else schedule_loopback(eye_link, loopback, timing)
     try:
-        started = eye_link.calibrate(wait_for_trigger=True)
-    finally:
-        if timer is not None:
-            timer.cancel()
-    if started:
-        eye_link.win.close()
-        eye_link.start()
         try:
-            input(">>> Press ENTER to stop the recording.")
-        except (KeyboardInterrupt, EOFError):
-            click.echo("\nStopping the recording.")
-        path = eye_link.stop()
-        click.echo(f"Saved {path}")
-    else:
-        eye_link.close()
-        click.echo("Aborted before the calibration. Nothing was recorded.")
+            started = eye_link.calibrate(wait_for_trigger=True, start_code=start_code)
+        finally:
+            if timer is not None:
+                timer.cancel()
+        if started:
+            eye_link.win.close()
+            eye_link.start()
+            try:
+                input(">>> Press ENTER to stop the recording.")
+            except (KeyboardInterrupt, EOFError):
+                click.echo("\nStopping the recording.")
+            path = eye_link.stop()
+            click.echo(f"Saved {path}")
+        else:
+            eye_link.close()
+            click.echo("Aborted before the calibration. Nothing was recorded.")
+    finally:
+        # Program closing, also on an error: the end code pairs with the start code,
+        # so it is sent only if the calibration started (t0 set by the start trigger).
+        if end_code is not None and eye_link.t0 is not None:
+            eye_link.send_code(end_code, "END_CODE")
     if timing is not None:
         timing.write(directory / timing_fname)
         click.echo("\n".join(summarize(timing)))

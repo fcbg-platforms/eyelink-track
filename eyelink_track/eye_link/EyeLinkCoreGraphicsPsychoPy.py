@@ -256,6 +256,23 @@ class EyeLinkCoreGraphicsPsychoPy(pylink.EyeLinkCustomDisplay):
             )
         return lambda: port.readPin(pin)
 
+    def sendCode(self, value):
+        """Send a code on the trigger port now, outside of a calibration target.
+
+        stimuli drops a code sent while the previous one is still on the pins (e.g.
+        the --loopback start TTL), so the end of that pulse is awaited first.
+
+        Returns
+        -------
+        t_lpt : float
+            time.perf_counter() once the code is written.
+        """
+        future = getattr(self._trigger, "_future", None)
+        if future is not None:
+            future.result(timeout=1.0)
+        self._trigger.signal(value)
+        return time.perf_counter()
+
     def setPhotodiode(self, size, corner="top-right", color=(1, 1, 1), frames=2):
         """Pulse a photodiode patch in a screen corner at each target onset.
 
